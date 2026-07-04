@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#071627">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫧</text></svg>">
+<title>Baloncuk Say</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{height:100%;width:100%;overflow:hidden;position:fixed;inset:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#071627;color:#eaf6ff}
+#c{position:fixed;inset:0;display:block}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px calc(env(safe-area-inset-bottom,0px) + 32px);text-align:center;z-index:10}
+#scr-menu{background:radial-gradient(120% 90% at 50% 0%,rgba(34,211,238,.10),transparent 60%),linear-gradient(180deg,#0a2038,#071627)}
+.dim{background:rgba(4,12,24,.30)}
+.dark{background:rgba(4,12,24,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.noptr{pointer-events:none;background:transparent}
+.hidden{display:none!important}
+.title{font-size:42px;font-weight:900;line-height:1.15;letter-spacing:-.5px}
+.big2{font-size:38px;font-weight:900;text-shadow:0 4px 24px rgba(0,0,0,.4)}
+.sub{font-size:17px;color:#9fc3dd;line-height:1.55;max-width:320px}
+.best{font-size:15px;color:#67e8f9;font-weight:700}
+.foot{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);font-size:12px;color:#3d5a75}
+.btn{border:0;border-radius:18px;padding:16px 30px;font-size:19px;font-weight:800;color:#04222f;background:linear-gradient(135deg,#67e8f9,#38bdf8);box-shadow:0 8px 24px rgba(56,189,248,.35);cursor:pointer;transition:transform .08s}
+.btn.big{font-size:22px;padding:18px 44px}
+.btn.ghost{background:rgba(255,255,255,.08);color:#cfe9f7;box-shadow:none;border:1px solid rgba(255,255,255,.15)}
+.btn:active{transform:scale(.96)}
+.q{font-size:24px;font-weight:800}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(340px,86vw)}
+.opt{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#eaf6ff;font-size:34px;font-weight:900;border-radius:20px;min-height:84px;cursor:pointer;transition:transform .08s}
+.opt:active{transform:scale(.95);background:rgba(103,232,249,.18)}
+.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+#hud{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 0;pointer-events:none}
+#hudTop{display:flex;justify-content:space-between;align-items:center}
+.chip{background:rgba(7,22,39,.55);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;color:#cfe9f7}
+#muteBtn{pointer-events:auto;font-size:18px;padding:10px 16px;cursor:pointer}
+.mutefloat{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;font-size:18px;padding:10px 16px;cursor:pointer}
+#barWrap{margin-top:10px;height:6px;border-radius:3px;background:rgba(255,255,255,.10);overflow:hidden}
+#bar{height:100%;border-radius:3px;background:linear-gradient(90deg,#67e8f9,#3b82f6);transform-origin:left center}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hudTop">
+    <span id="hudLevel" class="chip">Seviye 1</span>
+    <button id="muteBtn" class="chip">🔊</button>
+  </div>
+  <div id="barWrap"><div id="bar"></div></div>
+</div>
+
+<div id="scr-menu" class="screen">
+  <div class="title">🫧<br>Baloncuk Say</div>
+  <p class="sub">Baloncuklar belirip sönecek.<br>10 saniyede kaç tane patladığını say!</p>
+  <button id="startBtn" class="btn big">▶&nbsp; Başla</button>
+  <p id="menuBest" class="best hidden"></p>
+  <p class="foot">v0.1 · tek renk prototip</p>
+  <button id="menuMuteBtn" class="chip mutefloat">🔊</button>
+</div>
+
+<div id="scr-ready" class="screen dim hidden">
+  <div id="readyLevel" class="big2">Seviye 1</div>
+  <p class="sub pulse">Baloncukları say! 🫧</p>
+</div>
+
+<div id="scr-question" class="screen dark hidden">
+  <p class="q">Kaç baloncuk patladı?</p>
+  <div id="opts"></div>
+</div>
+
+<div id="scr-correct" class="screen noptr hidden">
+  <div id="correctText" class="big2">🎉 Doğru!</div>
+  <p id="correctSub" class="sub"></p>
+</div>
+
+<div id="scr-gameover" class="screen dark hidden">
+  <div class="big2">😅 Olmadı!</div>
+  <p id="goText" class="sub"></p>
+  <p id="goLevel" class="sub"></p>
+  <p id="goBest" class="best"></p>
+  <button id="retryBtn" class="btn big">🔁&nbsp; Baştan Dene</button>
+  <button id="menuBtn" class="btn ghost">Ana Menü</button>
+</div>
+
+<div id="scr-paused" class="screen dark hidden">
+  <div class="big2">⏸️ Duraklatıldı</div>
+  <p class="sub">Uygulamadan ayrıldın, tur iptal edildi.</p>
+  <p id="pausedLevel" class="sub"></p>
+  <button id="resumeBtn" class="btn big">Devam Et</button>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('c'),ctx=canvas.getContext('2d');
+const barEl=$('bar'),hudEl=$('hud');
+let W=0,H=0,DPR=1,bgGrad=null,unitGrad=null,glowGrad=null,needsPaint=true;
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  bgGrad=ctx.createLinearGradient(0,0,0,H);
+  bgGrad.addColorStop(0,'#0d2a47');bgGrad.addColorStop(.55,'#0a2038');bgGrad.addColorStop(1,'#071627');
+  glowGrad=ctx.createRadialGradient(W/2,0,0,W/2,0,H*.7);
+  glowGrad.addColorStop(0,'rgba(56,189,248,0.10)');glowGrad.addColorStop(1,'rgba(0,0,0,0)');
+}
+function onResize(){
+  const oW=W,oH=H;
+  resize();needsPaint=true;
+  if(round)for(const b of round.bubbles){   // canlı baloncukları yeni alana kıstır
+    b.x=Math.min(W-14-b.r,Math.max(14+b.r,b.x));
+    b.y=Math.min(H-30-b.r,Math.max(120+b.r,b.y));
+  }
+  if(S.mode==='playing'&&(Math.abs(W-oW)>100||Math.abs(H-oH)>150))pauseAbort(); // rotasyon/split-screen: turu adil şekilde iptal et
+}
+window.addEventListener('resize',onResize);
+window.addEventListener('orientationchange',()=>setTimeout(onResize,250));
+resize();
+// tek renk baloncuk: birim (r=1) gradyan, çizimde ölçeklenir
+unitGrad=ctx.createRadialGradient(-.35,-.4,.08,0,0,1);
+unitGrad.addColorStop(0,'rgba(255,255,255,0.85)');
+unitGrad.addColorStop(.22,'rgba(186,235,255,0.45)');
+unitGrad.addColorStop(.75,'rgba(94,192,245,0.28)');
+unitGrad.addColorStop(1,'rgba(56,150,220,0.45)');
+
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+const rand=(a,b)=>a+Math.random()*(b-a);
+const randi=(a,b)=>Math.floor(rand(a,b+1));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a}
+function easeOutBack(t){const c1=1.70158,c3=c1+1;t=Math.min(1,Math.max(0,t));return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}
+
+const S={mode:'menu',level:1,best:+(lsGet('bs_best')||0),muted:lsGet('bs_muted')==='1'};
+let round=null,lastT=performance.now(),answered=false,readyTimer=0,nextTimer=0;
+
+/* ---------- ses ---------- */
+let actx=null;
+function ensureAudio(){
+  if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(actx&&actx.state==='suspended')actx.resume();
+}
+function tone(freq,dur,type,vol,slideTo){
+  if(S.muted||!actx)return;
+  const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);
+}
+const sndPop=()=>tone(480+Math.random()*260,.10,'sine',.22,170);
+const sndGood=()=>{tone(523,.12,'sine',.2);setTimeout(()=>tone(659,.12,'sine',.2),90);setTimeout(()=>tone(784,.18,'sine',.2),180)};
+const sndBad=()=>tone(180,.35,'square',.12,90);
+function setMute(m){S.muted=m;lsSet('bs_muted',m?'1':'0');const t=m?'🔇':'🔊';$('muteBtn').textContent=t;$('menuMuteBtn').textContent=t}
+
+/* ---------- ekranlar ---------- */
+const SCREENS=['menu','ready','question','correct','gameover','paused'];
+function showScreen(id){
+  SCREENS.forEach(s=>$('scr-'+s).classList.toggle('hidden',s!==id));
+  hudEl.classList.toggle('hidden',id!==null);
+}
+function refreshMenu(){
+  const b=$('menuBest');
+  if(S.best>0){b.textContent='🏆 Rekor: Seviye '+S.best;b.classList.remove('hidden')}
+  else b.classList.add('hidden');
+}
+
+/* ---------- seviye & tur ---------- */
+function levelSpec(lv){
+  const base=Math.min(45,3+lv*2);               // Sv1: 5-6, Sv2: 7-8, Sv3: 9-10, Sv4: 11-12, Sv5: 13-14...
+  const count=base+randi(0,1);
+  const life=Math.max(.7,1.7-(lv-1)*.09);       // belirme-sönme süresi yavaşça kısalır: 1.7s → 0.7s tabanı
+  return{count,life};
+}
+function makePlan(spec){
+  const start=.5,end=Math.max(start+.5,9.5-spec.life),span=end-start,slot=span/spec.count,plan=[];
+  for(let i=0;i<spec.count;i++){
+    const t=start+slot*(i+.5)+(Math.random()-.5)*slot*.8;
+    plan.push(Math.min(end,Math.max(start,t)));
+  }
+  plan.sort((a,b)=>a-b);
+  return plan;
+}
+function startRound(){
+  clearTimeout(readyTimer);clearTimeout(nextTimer);
+  const spec=levelSpec(S.level);
+  round={count:spec.count,life:spec.life,plan:makePlan(spec),next:0,bubbles:[],parts:[],rings:[],t0:0,elapsed:0};
+  $('readyLevel').textContent='Seviye '+S.level;
+  $('hudLevel').textContent='Seviye '+S.level;
+  barEl.style.transform='scaleX(1)';
+  S.mode='ready';showScreen('ready');
+  readyTimer=setTimeout(()=>{S.mode='playing';showScreen(null);round.t0=performance.now();},1400);
+}
+function placeBubble(r){
+  const top=120,bottom=H-30,left=14+r,right=W-14-r;
+  if(bottom-r<=top+r||right<=left)return{x:W/2,y:H/2};
+  for(let k=0;k<14;k++){
+    const x=rand(left,right),y=rand(top+r,bottom-r);
+    let ok=true;
+    for(const b of round.bubbles){const dx=b.x-x,dy=b.y-y,min=b.r+r+8;if(dx*dx+dy*dy<min*min){ok=false;break}}
+    if(ok)return{x,y};
+  }
+  return{x:rand(left,right),y:rand(top+r,bottom-r)};
+}
+function spawnBubble(){
+  const r=rand(22,34),p=placeBubble(r);
+  round.bubbles.push({x:p.x,y:p.y,r,born:round.elapsed,phase:Math.random()*Math.PI*2});
+}
+function popBubble(b){
+  sndPop();
+  for(let i=0;i<7;i++)round.parts.push({x:b.x,y:b.y,vx:rand(-70,70),vy:rand(-100,-10),r:rand(1.5,3.5),age:0,life:rand(.3,.55)});
+  round.rings.push({x:b.x,y:b.y,r0:b.r,age:0,life:.32});
+}
+function endRound(){
+  if(S.mode!=='playing')return;
+  S.mode='question';
+  for(const b of round.bubbles)popBubble(b);   // güvenlik: kalan varsa patlat (sayı plana dahil)
+  round.bubbles.length=0;
+  buildOptions();showScreen('question');
+}
+function pauseAbort(){
+  if(S.mode!=='playing')return;
+  S.mode='paused';
+  round.bubbles.length=0;round.parts.length=0;round.rings.length=0;
+  $('pausedLevel').textContent='Aynı seviye yeniden başlayacak: Seviye '+S.level;
+  showScreen('paused');
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(S.mode==='playing')pauseAbort()}
+  else if(actx&&actx.state!=='running'){try{actx.resume()}catch(e){}}  // iOS: arka plandan dönünce sesi geri getir
+});
+
+/* ---------- soru & cevap ---------- */
+function buildOptions(){
+  const n=round.count,set=new Set([n]),offs=shuffle([-3,-2,-1,1,2,3]);
+  for(const o of offs){if(set.size>=4)break;if(n+o>=1)set.add(n+o)}
+  const arr=shuffle([...set]),box=$('opts');
+  box.innerHTML='';answered=false;
+  for(const v of arr){
+    const btn=document.createElement('button');
+    btn.className='opt';btn.textContent=v;
+    btn.addEventListener('click',()=>answer(v));
+    box.appendChild(btn);
+  }
+}
+function answer(v){
+  if(answered||S.mode!=='question')return;
+  answered=true;
+  ensureAudio();  // dokunma jesti içinde: iOS askıya aldıysa burada geri açılır
+  if(v===round.count){
+    sndGood();try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+    const rec=S.level>S.best;
+    S.best=Math.max(S.best,S.level);lsSet('bs_best',String(S.best));
+    $('correctText').textContent='🎉 Doğru! '+round.count+' baloncuk';
+    $('correctSub').textContent=rec?'🏆 Yeni rekor!':'Sıradaki seviye…';
+    S.level++;S.mode='correct';showScreen('correct');
+    nextTimer=setTimeout(startRound,1500);
+  }else{
+    sndBad();try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
+    $('goText').textContent=round.count+' baloncuk patladı, sen '+v+' dedin.';
+    const done=S.level-1;
+    $('goLevel').textContent=done>=1?('Tamamladığın seviye: '+done):'İlk seviyede elendin.';
+    $('goBest').textContent=S.best>0?'🏆 Rekor: Seviye '+S.best:'';
+    S.mode='gameover';showScreen('gameover');
+  }
+}
+
+/* ---------- oyun döngüsü ---------- */
+function tick(now){
+  requestAnimationFrame(tick);
+  const rawDt=(now-lastT)/1000,dt=Math.min(.05,rawDt);
+  lastT=now;
+  if(S.mode==='playing'&&round){
+    if(rawDt>1.5){pauseAbort()}                 // sekme/uygulama arka plana alındı
+    else{
+      round.elapsed+=dt;                        // adımlı saat: takılmada plan durur, baloncuklar tek karede yığılmaz
+      while(round.next<round.plan.length&&round.elapsed>=round.plan[round.next]){spawnBubble();round.next++}
+      for(let i=round.bubbles.length-1;i>=0;i--){
+        const b=round.bubbles[i];
+        b.y-=10*dt;
+        if(round.elapsed-b.born>=round.life){popBubble(b);round.bubbles.splice(i,1)}
+      }
+      barEl.style.transform='scaleX('+Math.max(0,1-round.elapsed/10)+')';
+      if(round.elapsed>=10.4)endRound();
+    }
+  }
+  if(round){
+    for(let i=round.parts.length-1;i>=0;i--){
+      const p=round.parts[i];p.age+=dt;
+      if(p.age>=p.life){round.parts.splice(i,1);continue}
+      p.vy+=300*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    }
+    for(let i=round.rings.length-1;i>=0;i--){
+      const g=round.rings[i];g.age+=dt;
+      if(g.age>=g.life)round.rings.splice(i,1);
+    }
+  }
+  const active=S.mode==='playing'||!!(round&&(round.bubbles.length||round.parts.length||round.rings.length));
+  if(active){render();needsPaint=true}
+  else if(needsPaint){render();needsPaint=false}  // statik ekranlarda GPU boşa çalışmasın (blur + tam ekran boyama)
+}
+function drawBubble(b,s,el){
+  const k=b.r*s;
+  if(k<=.5)return;
+  ctx.save();
+  ctx.translate(b.x+Math.sin(el*2.2+b.phase)*2.5,b.y);
+  ctx.scale(k,k);
+  ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);
+  ctx.fillStyle=unitGrad;ctx.fill();
+  ctx.lineWidth=1.5/k;ctx.strokeStyle='rgba(210,240,255,0.55)';ctx.stroke();
+  ctx.beginPath();ctx.ellipse(-.35,-.42,.18,.11,-.6,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.8)';ctx.fill();
+  ctx.restore();
+}
+function render(){
+  ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=glowGrad;ctx.fillRect(0,0,W,H);
+  if(!round)return;
+  const el=round.elapsed;
+  for(const b of round.bubbles){
+    const age=el-b.born,s=age<.28?easeOutBack(age/.28):1;
+    drawBubble(b,s,el);
+  }
+  for(const r of round.rings){
+    const k=r.age/r.life;
+    ctx.beginPath();ctx.arc(r.x,r.y,r.r0*(1+k*1.6),0,Math.PI*2);
+    ctx.strokeStyle='rgba(147,222,253,'+(.5*(1-k)).toFixed(3)+')';
+    ctx.lineWidth=2;ctx.stroke();
+  }
+  for(const p of round.parts){
+    const k=p.age/p.life;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(147,222,253,'+(.8*(1-k)).toFixed(3)+')';
+    ctx.fill();
+  }
+}
+
+/* ---------- olaylar ---------- */
+$('startBtn').addEventListener('click',()=>{ensureAudio();S.level=1;startRound()});
+$('retryBtn').addEventListener('click',()=>{ensureAudio();S.level=1;startRound()});
+$('menuBtn').addEventListener('click',()=>{S.mode='menu';refreshMenu();showScreen('menu')});
+$('resumeBtn').addEventListener('click',()=>{ensureAudio();startRound()});
+$('muteBtn').addEventListener('click',()=>{ensureAudio();setMute(!S.muted)});
+$('menuMuteBtn').addEventListener('click',()=>{ensureAudio();setMute(!S.muted)});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+setMute(S.muted);
+refreshMenu();
+showScreen('menu');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
